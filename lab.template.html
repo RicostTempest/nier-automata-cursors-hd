@@ -1,0 +1,104 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>HACK HD · 指针试验场</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(90deg,#645f5010 1px,transparent 1px),linear-gradient(#645f5010 1px,transparent 1px),#dad6c7;background-size:7px 7px;color:#454339;font:15px "Microsoft YaHei",sans-serif}
+main{width:min(1210px,94vw);margin:3vh auto}header,footer,.bar,.actions{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}header{border-bottom:4px double #696559;padding-bottom:16px;margin-bottom:20px}h1{font-size:clamp(22px,2.7vw,35px);font-weight:500;margin:6px 0;letter-spacing:2px;text-shadow:4px 4px #766f592d}small,code{font:12px Consolas,monospace;letter-spacing:1px}button,select{font:inherit;color:inherit;background:#c3bfaf;border:none;padding:9px 13px;cursor:pointer}button:hover,button:focus-visible,button.on{background:#49483f;color:#f4efde}button:focus-visible{outline:2px solid #247a73}
+.layout{display:grid;grid-template-columns:1fr 1.15fr;gap:24px}.bar{color:#eee9d7;background:#48473f;padding:10px 15px;letter-spacing:1px}.bar:before{content:'■';color:#cdc8b0}.bar span{flex:1}
+#list{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:8px}.role{padding:4px 9px;text-align:left;display:flex;align-items:center;gap:8px;min-height:50px;background:#c9c5b6;border-left:3px solid transparent}.role:hover,.role.on{border-left-color:#62b9ae}.role b{font-size:14px;font-weight:500;flex:1}.role em{font-size:11px;font-style:normal;opacity:.85}.icon{width:40px;height:40px;display:inline-block;flex:none}
+#stage{position:relative;height:clamp(270px,44vh,455px);background-color:#282925;color:#e8e3d5;background-image:radial-gradient(#89857944 1px,transparent 1px);background-size:18px 18px;overflow:hidden;touch-action:none;user-select:none}
+#stage.light{background-color:#f4f1e7;color:#474538}
+#stage *{pointer-events:none}#stage code{position:absolute;left:16px;top:17px}#big{position:absolute;top:16px;right:16px;width:72px;height:72px}
+#box{position:absolute;left:50%;top:52%;transform:translate(-50%,-50%);width:148px;height:94px;border:1px solid #979385;display:grid;place-items:center;background:#aaa38a14}
+#box:before,#box:after{content:'';inset:-4px;position:absolute;background:linear-gradient(currentColor,currentColor) left top/17px 3px no-repeat,linear-gradient(currentColor,currentColor) left top/3px 17px no-repeat,linear-gradient(currentColor,currentColor) right bottom/17px 3px no-repeat,linear-gradient(currentColor,currentColor) right bottom/3px 17px no-repeat}#box:after{transform:scale(-1,1)}
+#dot{border:2px solid #69b3a8;border-radius:50%;width:26px;height:26px;box-shadow:0 0 0 6px #66aea63d;display:grid;place-items:center}#dot:before{content:'';background:#68afa7;width:6px;height:6px;border-radius:50%}
+#stage canvas{width:100%;height:100%;position:absolute;inset:0}#stage textarea{position:absolute;inset:30% 10%;width:80%;padding:18px;font:17px/1.7 inherit;font-family:inherit;font-size:17px;background:#aaa38a22;color:inherit;border:1px solid #999583;pointer-events:auto;resize:none;cursor:inherit}
+#stage p{position:absolute;bottom:6px;width:100%;text-align:center;font-size:14px}
+#ghost{position:fixed;pointer-events:none;z-index:10;left:0;top:0}
+.panel{background:#c9c5b6;padding:14px 16px}.panel button,.panel select{background:#e0dccc}.panel button:hover{background:#49483f}.panel p,footer{font-size:13px;line-height:1.8}.panel p{margin:12px 0 0}footer{border-top:1px solid #999584;margin-top:18px;padding-top:10px} [hidden]{display:none!important}
+@media(max-width:850px){.layout{grid-template-columns:1fr}.lab{grid-row:1}.role{padding:3px;gap:4px}#stage{height:270px}.role b{font-size:13px}}
+</style>
+<main><header><div><small>NieR:Automata　 /　 HACK HD　 +　 FULL 01</small><h1>指针试验场</h1>移入列表直接试用，点击锁定场景，再到测试区操作。</div><div class="actions"><button id="native" class="on">系统优先</button><button id="sim">全部模拟</button></div></header>
+<div class="layout"><section><div class="bar"><span>选择指针</span><code id="count">00 / 17</code></div><div id="list"></div></section>
+<section class="lab"><div class="bar"><span id="which"></span><code id="type"></code></div>
+<div id="stage"><canvas></canvas><code id="xy">X —　Y —</code><div id="big"></div><div id="box"><div id="dot"></div></div><textarea hidden spellcheck="false">在这里输入或选择文字，观察竖杆与文字的对齐。</textarea><p id="hint"></p></div>
+<div class="panel"><div class="actions"><button id="theme">切换深浅背景</button><button id="reset">重置测试区</button><label>模拟尺寸 <select id="size"><option>32</option><option selected>48</option><option>64</option></select></label></div>
+<p id="note"></p></div></section></div>
+<footer>系统优先会请求浏览器对应的指针样式，实际外观由浏览器和 Windows 决定。候选、手写、位置、人员使用内嵌动画。<code>OFFLINE　 /　 17 ROLES</code></footer></main><div id="ghost" hidden></div>
+<script>
+const data=__DATA__, $=id=>document.getElementById(id)
+const list=$('list'),stage=$('stage'),area=stage.querySelector('textarea'),canvas=stage.querySelector('canvas'),ctx=canvas.getContext('2d'),box=$('box'),ghost=$('ghost')
+const css=['default','pointer','wait','text','ew-resize','crosshair','progress','help','not-allowed','ns-resize','nwse-resize','nesw-resize','move']
+const names='正常选择 链接选择 忙碌 文本选择 水平调整 精确选择 后台运行 帮助选择 不可用 垂直调整 西北／东南 东北／西南 移动 候选选择 手写 位置选择 人员选择'.split(' ')
+const order=[0,1,7,6,2,8,3,5,4,9,10,11,12,13,14,15,16]
+let active=0,all=false,hover=-1,drag=null,hit=0,lastX=0,lastY=0
+const seen=new Set(),simulated=i=>all||!css[i],buttons=[],icons=[]
+function sprite(el,i,w){
+ el.style.backgroundImage='url('+data[i].url+')';el.style.backgroundSize=(w*data[i].n)+'px '+w+'px';el.style.width=el.style.height=w+'px';el.dataset.index=i;el.dataset.w=w;el.dataset.frame=''
+}
+function tick(now){
+ for(const el of [...icons,$('big'),ghost]){
+  if(el.hidden)continue
+  let d=data[el.dataset.index],f=Math.floor(now*.06/d.rate)%d.n
+  if(+el.dataset.frame!==f||el.dataset.frame===''){el.style.backgroundPosition=(-f*el.dataset.w)+'px 0';el.dataset.frame=f}
+ }
+ requestAnimationFrame(tick)
+}
+function moveGhost(e,i){
+ lastX=e.clientX;lastY=e.clientY
+ if(!simulated(i)){ghost.hidden=true;return}
+ const w=+$('size').value
+ if(ghost.hidden||+ghost.dataset.index!==i||+ghost.dataset.w!==w)sprite(ghost,i,w)
+ ghost.hidden=false;ghost.style.transform='translate('+(lastX-Math.round(data[i].x*w/64))+'px,'+(lastY-Math.round(data[i].y*w/64))+'px)'
+}
+function track(el,index){
+ const enter=e=>{hover=index();seen.add(hover);$('count').textContent=String(seen.size).padStart(2,'0')+' / 17';moveGhost(e,hover)}
+ el.onpointerenter=enter;el.onpointermove=e=>moveGhost(e,index())
+ el.onpointerleave=()=>{hover=-1;ghost.hidden=true}
+}
+for(const i of order){
+ let el=document.createElement('button');el.className='role';el.innerHTML='<span class="icon"></span><b>'+names[i]+'</b><em></em>'
+ icons.push(el.firstChild);sprite(el.firstChild,i,40);list.append(el);buttons[i]=el;track(el,()=>i)
+ el.onclick=()=>{active=i;refresh();reset();if(innerWidth<850)stage.scrollIntoView({block:'center'})}
+}
+function refresh(){
+ buttons.forEach((el,i)=>{el.classList.toggle('on',i===active);el.style.cursor=simulated(i)?'none':css[i];el.lastChild.textContent=simulated(i)?'模拟':'系统'})
+ $('native').classList.toggle('on',!all);$('sim').classList.toggle('on',all)
+ $('which').textContent=names[active];$('type').textContent=simulated(active)?'ANI  /  模拟':'CSS  /  '+css[active]
+ stage.style.cursor=buttons[active].style.cursor;sprite($('big'),active,72)
+ area.hidden=active!==3;box.hidden=[3,14].includes(active)
+ $('hint').textContent=active===3?'点击编辑，拖动选择文字':active===14?'按住左键书写':active===12?'按住左键拖动方框':[4,9,10,11].includes(active)?'按住左键拖动，调整方框大小':'点击圆心测试热点'
+ $('note').textContent=simulated(active)?'当前指针由安装包中的 ANI 帧绘制，尺寸只影响页面模拟。右上角为动画放大图。':'当前使用浏览器原生指针。若与右上角的参考动画不同，可切换「全部模拟」查看对应动效。'
+ ghost.hidden=true
+}
+function reset(){
+ drag=null;hit=0;box.style.cssText='';canvas.width=stage.clientWidth;canvas.height=stage.clientHeight;$('xy').textContent='X —　Y —'
+}
+track(stage,()=>active)
+const pos=e=>{let r=stage.getBoundingClientRect();return [Math.round(e.clientX-r.left),Math.round(e.clientY-r.top)]}
+const clamp=(v,a,b)=>Math.max(a,Math.min(v,b))
+stage.addEventListener('pointerdown',e=>{
+ if(active===3||e.button!==0)return
+ const [x,y]=pos(e);let l=box.offsetLeft,t=box.offsetTop
+ drag={x,y,l,t,w:box.offsetWidth,h:box.offsetHeight};stage.setPointerCapture(e.pointerId)
+ if(active===14){ctx.beginPath();ctx.moveTo(x,y);ctx.strokeStyle=stage.classList.contains('light')?'#286960':'#93dbcc';ctx.lineWidth=2;ctx.lineCap='round'}
+ else if(![4,9,10,11,12].includes(active)){
+ const dist=Math.hypot(x-l,y-t);if(dist<=13)hit++
+ $('xy').textContent='命中 '+hit+'　偏差 '+dist.toFixed(1)+' px'
+ $('dot').animate([{background:dist<=13?'#68bdb0':'#da6b55'},{background:'transparent'}],400)
+ }
+})
+stage.addEventListener('pointermove',e=>{
+ let [x,y]=pos(e)
+ if(!hit||drag)$('xy').textContent='X '+x+'　Y '+y
+ if(!drag)return
+ let dx=x-drag.x,dy=y-drag.y,w=stage.clientWidth,h=stage.clientHeight
+ if(active===14){ctx.lineTo(x,y);ctx.stroke()}
+ if(active===12){box.style.left=clamp(drag.l+dx,74,w-74)+'px';box.style.top=clamp(drag.t+dy,47,h-47)+'px'}
+ if([4,10,11].includes(active))box.style.width=clamp(drag.w+dx*(active===11?-2:2),40,w-22)+'px'
+ if([9,10,11].includes(active))box.style.height=clamp(drag.h+dy*2,40,h-30)+'px'
+})
+stage.onlostpointercapture=stage.onpointerup=stage.onpointercancel=()=>drag=null
+$('native').onclick=()=>{all=false;refresh()};$('sim').onclick=()=>{all=true;refresh()}
+$('theme').onclick=()=>stage.classList.toggle('light');$('reset').onclick=reset
+window.onresize=reset;window.onblur=()=>ghost.hidden=true
+refresh();reset();requestAnimationFrame(tick)
+</script></html>
